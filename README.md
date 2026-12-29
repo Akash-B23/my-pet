@@ -103,6 +103,10 @@ cd ..
 npm run build
 ```
 
+### Testing (Windows & macOS)
+
+Always test **both** `npm run tauri dev` **and** the packaged build (`npm run tauri build`) on both Windows and macOS, because transparent window composition, pre-paint reveal (`visible: false` + `noRedirectionBitmap` / `macOSPrivateApi`), and `visibleOnAllWorkspaces` can behave differently after bundling.
+
 ---
 
 ## Project Structure

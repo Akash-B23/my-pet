@@ -175,13 +175,26 @@ fn resolve_target_position(window: &WebviewWindow, saved: Option<WindowPosition>
     primary.map(|monitor| default_bottom_right_position(win_w, win_h, WorkArea::from_monitor(&monitor)))
 }
 
-fn restore_and_show_window(window: &WebviewWindow, app: &AppHandle) {
+/// Restore and clamp the hidden main window's saved position before first paint.
+///
+/// Window configuration rationale (`src-tauri/tauri.conf.json`):
+/// - `width: 160`, `height: 180`, `resizable: false`: tight bounding box around the pet + hover bubble; never a fullscreen overlay.
+/// - `transparent: true`, `decorations: false`, `shadow: false`: frameless transparent overlay without OS drop-shadow artifacts.
+/// - `alwaysOnTop: true`, `skipTaskbar: true`: ambient desktop companion with zero Windows Taskbar or Alt+Tab footprint.
+/// - `visible: false`: keeps the window hidden until the frontend completes first paint (`show_main_window`) to prevent a white flash.
+/// - `noRedirectionBitmap: true` (Windows): sets `WS_EX_NOREDIRECTIONBITMAP` to avoid DWM pre-paint white/black flashes on transparent WebView2 surfaces.
+/// - `macOSPrivateApi: true` + `visibleOnAllWorkspaces: true` (macOS): enables NSWindow transparency and keeps the pet visible across Spaces.
+fn restore_window_position(window: &WebviewWindow, app: &AppHandle) {
     let saved = load_window_position(app);
     if let Some(target) = resolve_target_position(window, saved) {
         let _ = window.set_position(Position::Physical(PhysicalPosition::new(target.x, target.y)));
         save_window_position(app, target);
     }
-    let _ = window.show();
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = window.set_visible_on_all_workspaces(true);
+    }
 }
 
 fn attach_position_persistence(window: &WebviewWindow, app: &AppHandle) {
@@ -237,7 +250,9 @@ fn toggle_ghost_mode(app: &AppHandle) {
     let _ = app.emit("ghost-mode-changed", next_ghost_state);
 }
 
-fn show_or_create_settings_window(app: &AppHandle) -> Result<(), String> {
+/// Extra windows (like Settings) must be created inside async commands/tasks on Windows
+/// so WebView2's synchronous UI thread cannot deadlock while spawning a second webview.
+async fn show_or_create_settings_window(app: AppHandle) -> Result<(), String> {
     if let Some(existing) = app.get_webview_window("settings") {
         let _ = existing.unminimize();
         let _ = existing.show();
@@ -246,7 +261,7 @@ fn show_or_create_settings_window(app: &AppHandle) -> Result<(), String> {
     }
 
     let window = WebviewWindowBuilder::new(
-        app,
+        &app,
         "settings",
         WebviewUrl::App("index.html?view=settings".into()),
     )
@@ -264,6 +279,16 @@ fn show_or_create_settings_window(app: &AppHandle) -> Result<(), String> {
     let _ = window.show();
     let _ = window.set_focus();
     Ok(())
+}
+
+/// Reveals the `main` window after React completes its first paint (prevents startup white flash).
+#[tauri::command]
+fn show_main_window(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        if !window.is_visible().unwrap_or(false) {
+            let _ = window.show();
+        }
+    }
 }
 
 #[tauri::command]
@@ -304,8 +329,8 @@ async fn save_config(
 }
 
 #[tauri::command]
-fn open_settings_window(app: AppHandle) -> Result<(), String> {
-    show_or_create_settings_window(&app)
+async fn open_settings_window(app: AppHandle) -> Result<(), String> {
+    show_or_create_settings_window(app).await
 }
 
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -351,7 +376,10 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 toggle_ghost_mode(app_handle);
             }
             "settings" => {
-                let _ = show_or_create_settings_window(app_handle);
+                let handle = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = show_or_create_settings_window(handle).await;
+                });
             }
             "quit" => {
                 if let Some(window) = app_handle.get_webview_window("main") {
@@ -390,6 +418,7 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            show_main_window,
             get_streak_status,
             refresh_streak_now,
             get_config,
@@ -401,8 +430,19 @@ pub fn run() {
             ensure_default_config_and_autostart(handle);
 
             if let Some(main_window) = app.get_webview_window("main") {
-                restore_and_show_window(&main_window, handle);
+                restore_window_position(&main_window, handle);
                 attach_position_persistence(&main_window, handle);
+
+                // Fallback in case the webview delays signaling first paint.
+                let fallback_handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(1500)).await;
+                    if let Some(win) = fallback_handle.get_webview_window("main") {
+                        if !win.is_visible().unwrap_or(false) {
+                            let _ = win.show();
+                        }
+                    }
+                });
             }
 
             setup_tray(handle)?;

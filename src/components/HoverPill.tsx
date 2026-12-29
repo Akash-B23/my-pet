@@ -1,3 +1,9 @@
+import { useEffect, useState } from "react";
+import {
+  getMinutesLeftToday,
+  pickBaronSpeechLine,
+  resolveBaronMood,
+} from "../assets/sprites/baronSpeech";
 import type { PetState, StreakStatus } from "../hooks/useStreakState";
 
 interface HoverPillProps {
@@ -5,29 +11,111 @@ interface HoverPillProps {
   streakStatus: StreakStatus;
   offline: boolean;
   visible: boolean;
+  paused?: boolean;
   onOpenSettings: () => void;
 }
+
+const LINE_ROTATION_MS = 6000;
 
 export function HoverPill({
   petState,
   streakStatus,
   offline,
   visible,
+  paused = false,
   onOpenSettings,
 }: HoverPillProps) {
+  const [rotationIndex, setRotationIndex] = useState(0);
+  const [minutesLeftToday, setMinutesLeftToday] = useState(() =>
+    getMinutesLeftToday(),
+  );
+
+  // Rotate speech line on hover entry and every 6s while visible via requestAnimationFrame.
+  useEffect(() => {
+    if (!visible || paused) {
+      return;
+    }
+
+    setMinutesLeftToday(getMinutesLeftToday());
+    setRotationIndex((prev) => prev + 1);
+
+    let rafId = 0;
+    let lastRotatedAt = performance.now();
+
+    const tick = (now: number) => {
+      if (now - lastRotatedAt >= LINE_ROTATION_MS) {
+        lastRotatedAt = now;
+        setMinutesLeftToday(getMinutesLeftToday());
+        setRotationIndex((prev) => prev + 1);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [visible, paused, petState, offline]);
+
+  const mood = resolveBaronMood(petState, streakStatus, offline, minutesLeftToday);
+  const effectiveIndex =
+    petState === "CELEBRATING" || petState === "URGENT" ? 0 : rotationIndex;
+  const speechLine = pickBaronSpeechLine(
+    mood,
+    effectiveIndex,
+    streakStatus.currentStreak,
+    minutesLeftToday,
+  );
+
   const isActionable =
     petState === "UNCONFIGURED" || streakStatus.status === "error";
 
-  const pillClasses = [
-    "pointer-events-none select-none",
-    "max-w-[152px] px-2 py-1 rounded-full",
-    "bg-slate-950/88 text-slate-100 border border-slate-700/80 shadow-md backdrop-blur-sm",
-    "text-[9.5px] font-medium leading-tight tracking-tight text-center whitespace-nowrap truncate",
-    "transition-opacity duration-200 ease-out",
-    visible ? "opacity-100" : "opacity-0",
+  const committed = streakStatus.commitsToday >= 1;
+  const statsLine =
+    petState === "UNCONFIGURED"
+      ? "⚙ Click to configure GitHub"
+      : offline
+        ? streakStatus.status === "error"
+          ? "⚠ Token/API error • Open Settings"
+          : streakStatus.currentStreak > 0
+            ? `⚠ Offline • 🔥 ${streakStatus.currentStreak}d`
+            : "⚠ Offline"
+        : committed
+          ? `🔥 ${streakStatus.currentStreak}d • ${streakStatus.commitsToday} today • Safe!`
+          : `🔥 ${streakStatus.currentStreak}d • ${streakStatus.commitsToday}/1 today • ${streakStatus.hoursLeftToday}h left`;
+
+  const accentBorder =
+    petState === "URGENT" || streakStatus.status === "error"
+      ? "border-orange-500/80"
+      : petState === "REMINDING" || offline
+        ? "border-amber-500/75"
+        : petState === "CELEBRATING" || committed
+          ? "border-amber-300/80"
+          : "border-rose-900/90";
+
+  const bubbleClasses = [
+    "select-none relative max-w-[152px] px-2 py-1 rounded-xl",
+    "bg-slate-950/95 text-slate-100 border",
+    accentBorder,
+    "text-center transition-opacity duration-200 ease-out",
+    visible ? "opacity-100" : "opacity-0 pointer-events-none",
+    visible && isActionable
+      ? "pointer-events-auto cursor-pointer hover:bg-slate-900"
+      : "pointer-events-none",
   ].join(" ");
 
-  if (petState === "UNCONFIGURED") {
+  const content = (
+    <>
+      <p className="text-[8.5px] font-semibold leading-[10.5px] text-amber-100 line-clamp-2">
+        {speechLine}
+      </p>
+      <p className="mt-0.5 text-[8px] font-medium leading-[10px] text-amber-300/90 whitespace-nowrap truncate">
+        {statsLine}
+      </p>
+    </>
+  );
+
+  if (isActionable) {
     return (
       <button
         type="button"
@@ -36,46 +124,13 @@ export function HoverPill({
           e.stopPropagation();
           onOpenSettings();
         }}
-        className={`${pillClasses} ${visible ? "pointer-events-auto cursor-pointer hover:bg-slate-900 border-amber-400/70 text-amber-200" : ""}`}
+        className={bubbleClasses}
         title="Open GitHub Streak Pet Settings"
       >
-        ⚙ Set up GitHub
+        {content}
       </button>
     );
   }
 
-  if (offline) {
-    const label =
-      streakStatus.status === "error"
-        ? "⚠ Token/API error"
-        : streakStatus.currentStreak > 0
-          ? `⚠ Offline • ${streakStatus.currentStreak}d`
-          : "⚠ Offline";
-
-    if (isActionable) {
-      return (
-        <button
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenSettings();
-          }}
-          className={`${pillClasses} ${visible ? "pointer-events-auto cursor-pointer hover:bg-slate-900 border-rose-400/70 text-rose-200" : ""}`}
-          title="Open Settings to check credentials"
-        >
-          {label}
-        </button>
-      );
-    }
-
-    return <div className={`${pillClasses} border-amber-500/60 text-amber-200`}>{label}</div>;
-  }
-
-  const committed = streakStatus.commitsToday >= 1;
-  const text = committed
-    ? `🔥 ${streakStatus.currentStreak}d • ${streakStatus.commitsToday} today • Safe!`
-    : `🔥 ${streakStatus.currentStreak}d • ${streakStatus.commitsToday}/1 today • ${streakStatus.hoursLeftToday}h left`;
-
-  return <div className={pillClasses}>{text}</div>;
+  return <div className={bubbleClasses}>{content}</div>;
 }

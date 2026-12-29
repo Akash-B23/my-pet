@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { HoverPill } from "./components/HoverPill";
 import { PetSprite } from "./components/PetSprite";
 import {
@@ -18,9 +19,18 @@ const DEV_STATE_LABELS: Record<PetState, string> = {
   SLEEPING: "S",
 };
 
+const BUBBLE_FLASH_MS = 5000;
+
 export function App() {
   const [isGhostMode, setIsGhostMode] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isHidden, setIsHidden] = useState(() => document.hidden);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isStateFlashVisible, setIsStateFlashVisible] = useState(false);
+
+  const prevStateRef = useRef<PetState | null>(null);
+  const flashRafRef = useRef<number | null>(null);
+
   const {
     petState,
     streakStatus,
@@ -28,6 +38,65 @@ export function App() {
     devOverrideState,
     setDevOverrideState,
   } = useStreakState();
+
+  // Reveal the hidden transparent window only after React finishes its first paint (prevents white flash).
+  useEffect(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        void invoke("show_main_window").catch(() => {
+          // Ignore outside Tauri runtime.
+        });
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
+  // Pause all animations when the document is hidden or the OS window is minimized.
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      setIsHidden(document.hidden);
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    let unlistenResize: (() => void) | undefined;
+    try {
+      const appWindow = getCurrentWindow();
+      void appWindow
+        .isMinimized()
+        .then((minimized) => setIsMinimized(minimized))
+        .catch(() => {});
+
+      void appWindow
+        .onResized(async () => {
+          try {
+            const minimized = await appWindow.isMinimized();
+            setIsMinimized(minimized);
+          } catch {
+            // Ignore outside Tauri runtime.
+          }
+        })
+        .then((unlisten) => {
+          unlistenResize = unlisten;
+        })
+        .catch(() => {});
+    } catch {
+      // Ignore outside Tauri runtime.
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (unlistenResize) {
+        unlistenResize();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -43,53 +112,104 @@ export function App() {
     };
   }, []);
 
+  // Show speech bubble briefly on streak save or escalation via requestAnimationFrame (zero OS notifications).
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = petState;
+
+    const shouldFlash =
+      prev !== null &&
+      prev !== petState &&
+      (petState === "CELEBRATING" ||
+        petState === "URGENT" ||
+        (petState === "REMINDING" && prev === "IDLE"));
+
+    if (shouldFlash) {
+      if (flashRafRef.current !== null) {
+        window.cancelAnimationFrame(flashRafRef.current);
+      }
+      setIsStateFlashVisible(true);
+      const start = performance.now();
+
+      const tick = (now: number) => {
+        if (now - start >= BUBBLE_FLASH_MS) {
+          flashRafRef.current = null;
+          setIsStateFlashVisible(false);
+          return;
+        }
+        flashRafRef.current = window.requestAnimationFrame(tick);
+      };
+
+      flashRafRef.current = window.requestAnimationFrame(tick);
+    }
+  }, [petState]);
+
+  useEffect(() => {
+    return () => {
+      if (flashRafRef.current !== null) {
+        window.cancelAnimationFrame(flashRafRef.current);
+      }
+    };
+  }, []);
+
   const handleOpenSettings = useCallback(() => {
     void invoke("open_settings_window").catch(() => {
       // Ignore outside Tauri runtime.
     });
   }, []);
 
+  const animationsPaused = isHidden || isMinimized;
+  const showBubble = isHovered || isStateFlashVisible;
+
   return (
     <main
-      data-tauri-drag-region
       onContextMenu={(e) => e.preventDefault()}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onDoubleClick={() => {
-        if (petState === "UNCONFIGURED") {
-          handleOpenSettings();
-        }
-      }}
       style={{ opacity: isGhostMode ? 0.3 : 1 }}
-      className={`pet-drag-region relative w-[160px] h-[180px] overflow-hidden flex flex-col items-center justify-end bg-transparent ${
-        import.meta.env.DEV ? "pb-5" : "pb-2"
-      } ${isGhostMode ? "pointer-events-none" : ""}`}
+      className={`pet-overlay-root relative w-[160px] h-[180px] overflow-hidden flex flex-col items-center justify-end bg-transparent ${
+        import.meta.env.DEV ? "pb-[20px]" : "pb-[4px]"
+      } ${isGhostMode ? "pointer-events-none" : ""} ${
+        animationsPaused ? "animations-paused" : ""
+      }`}
     >
-      <div
-        data-tauri-drag-region
-        className="w-full flex justify-center items-center px-1 mb-0.5 min-h-[26px]"
-      >
+      <div className="w-full flex justify-center items-end px-[4px] mb-[2px] min-h-[44px]">
         <HoverPill
           petState={petState}
           streakStatus={streakStatus}
           offline={offline}
-          visible={isHovered}
+          visible={showBubble}
+          paused={animationsPaused}
           onOpenSettings={handleOpenSettings}
         />
       </div>
 
-      <PetSprite state={petState} offline={offline} />
+      {/* data-tauri-drag-region is strictly scoped to the character area, never on buttons */}
+      <div
+        data-tauri-drag-region
+        onDoubleClick={() => {
+          if (petState === "UNCONFIGURED") {
+            handleOpenSettings();
+          }
+        }}
+        className="pet-character-drag flex items-end justify-center w-[112px] h-[110px]"
+      >
+        <PetSprite
+          state={petState}
+          offline={offline}
+          paused={animationsPaused}
+        />
+      </div>
 
       {import.meta.env.DEV && (
         <div
-          onMouseDown={(e) => e.stopPropagation()}
-          className="absolute bottom-0.5 left-1/2 -translate-x-1/2 flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-slate-950/85 border border-slate-700/80 shadow"
+          className="absolute bottom-[2px] left-1/2 -translate-x-1/2 flex items-center gap-[2px] px-[4px] py-[2px] rounded-full bg-slate-950/90 border border-slate-700/80"
           title="Dev State Override"
         >
           <button
             type="button"
             onClick={() => setDevOverrideState(null)}
-            className={`px-1 rounded text-[8px] font-semibold leading-tight cursor-pointer ${
+            className={`px-[4px] rounded text-[8px] font-semibold leading-tight cursor-pointer ${
               devOverrideState === null
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-300 hover:text-white"
@@ -103,7 +223,7 @@ export function App() {
               key={state}
               type="button"
               onClick={() => setDevOverrideState(state)}
-              className={`w-3.5 h-3.5 rounded-full text-[8px] font-bold leading-none flex items-center justify-center cursor-pointer ${
+              className={`w-[14px] h-[14px] rounded-full text-[8px] font-bold leading-none flex items-center justify-center cursor-pointer ${
                 devOverrideState === state
                   ? "bg-amber-400 text-slate-950"
                   : "text-slate-300 hover:bg-slate-800"

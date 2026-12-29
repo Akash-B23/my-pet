@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Pet overlay window (strictly 160x180 transparent) */
+/* Pet overlay window: strictly 160px x 180px, transparent, bundled Inter font */
 html.pet-view,
 html.pet-view body,
 html.pet-view #root {
@@ -9,12 +9,13 @@ html.pet-view #root {
   width: 160px;
   height: 180px;
   background: transparent;
+  font-family: "Inter", sans-serif;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Framed Settings window (normal opaque responsive layout) */
+/* Framed Settings window: normal opaque responsive layout */
 html.settings-view,
 html.settings-view body,
 html.settings-view #root {
@@ -25,21 +26,63 @@ html.settings-view #root {
   min-height: 100vh;
   background: #0f172a;
   color: #f8fafc;
+  font-family: "Inter", sans-serif;
   overflow: auto;
   user-select: text;
   -webkit-user-select: text;
 }
 
-.pet-drag-region {
-  cursor: grab;
+.pet-overlay-root {
   transition: opacity 150ms ease;
 }
 
-.pet-drag-region:active {
+.pet-character-drag {
+  cursor: grab;
+}
+
+.pet-character-drag:active {
   cursor: grabbing;
 }
 
-/* Modular low-CPU CSS step / keyframe animations per character state */
+/* Pause all animations on visibilitychange / window minimize */
+.animations-paused,
+.animations-paused * {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* Respect user OS reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .pet-overlay-root,
+  .pet-overlay-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   Rig Layers (transform-box: fill-box, strictly transform & opacity only)
+   ========================================================================== */
+.baron-cape,
+.baron-armor,
+.baron-mask,
+.baron-eyes,
+.baron-brow-layer,
+.baron-eye-glow,
+.baron-eye-flash,
+.baron-scepter,
+.baron-orb-glow,
+.baron-sparks,
+.baron-spark-1,
+.baron-spark-2,
+.baron-spark-3,
+.baron-spark-4,
+.baron-sleep-z {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Body-level mood loops (transform only; screen-shake stays inside SVG) */
 @keyframes pet-bob-gentle {
   0%,
   100% {
@@ -56,7 +99,7 @@ html.settings-view #root {
     transform: rotate(0deg) translateY(0px);
   }
   50% {
-    transform: rotate(-2deg) translateY(-2px);
+    transform: rotate(-2.5deg) translateY(-2px);
   }
 }
 
@@ -70,32 +113,35 @@ html.settings-view #root {
   }
 }
 
-@keyframes pet-pace-urgent {
+@keyframes pet-shake-urgent {
   0%,
   100% {
-    transform: translateX(0px) translateY(0px);
+    transform: translate3d(0px, 0px, 0px);
   }
-  25% {
-    transform: translateX(-3px) translateY(-2px);
+  20% {
+    transform: translate3d(-2.5px, -1.5px, 0px);
   }
-  50% {
-    transform: translateX(0px) translateY(0px);
+  40% {
+    transform: translate3d(2.5px, 0px, 0px);
   }
-  75% {
-    transform: translateX(3px) translateY(-2px);
+  60% {
+    transform: translate3d(-2px, -1px, 0px);
+  }
+  80% {
+    transform: translate3d(2px, -1.5px, 0px);
   }
 }
 
 @keyframes pet-jump-celebrate {
   0%,
   100% {
-    transform: translateY(0px) scale(1);
+    transform: translateY(0px) scale(1, 1);
   }
   40% {
-    transform: translateY(-10px) scale(1.05);
+    transform: translateY(-8px) scale(0.96, 1.05);
   }
   70% {
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-2px) scale(1.03, 0.97);
   }
 }
 
@@ -110,25 +156,304 @@ html.settings-view #root {
 }
 
 .pet-anim-unconfigured {
-  animation: pet-tilt-curious 2.8s steps(4, end) infinite;
+  animation: pet-tilt-curious 2.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
 .pet-anim-idle {
-  animation: pet-bob-gentle 3.4s steps(4, end) infinite;
+  animation: pet-bob-gentle 3.4s ease-in-out infinite;
 }
 
 .pet-anim-reminding {
-  animation: pet-tap-step 1.2s steps(2, end) infinite;
+  animation: pet-tap-step 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
 .pet-anim-urgent {
-  animation: pet-pace-urgent 0.9s steps(4, end) infinite;
+  animation: pet-shake-urgent 0.75s ease-in-out infinite;
 }
 
 .pet-anim-celebrating {
-  animation: pet-jump-celebrate 0.75s steps(4, end) infinite;
+  animation: pet-jump-celebrate 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
 .pet-anim-sleeping {
-  animation: pet-breathe-sleep 3.8s steps(4, end) infinite;
+  animation: pet-breathe-sleep 3.8s ease-in-out infinite;
+}
+
+/* Offset layer loops so cape follows body a beat late (delay: 0.14s) */
+@keyframes baron-armor-breathe {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-0.8px) scaleY(1.015);
+  }
+}
+
+@keyframes baron-mask-nod {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1px) rotate(0.8deg);
+  }
+}
+
+@keyframes baron-cape-swish {
+  0%,
+  100% {
+    transform: scaleX(1) skewX(0deg);
+  }
+  50% {
+    transform: scaleX(1.04) skewX(-1.8deg);
+  }
+}
+
+@keyframes baron-cape-billow {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: scaleX(1.09) scaleY(1.03);
+  }
+}
+
+@keyframes baron-scepter-sway {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-2.5deg) translateY(-1.5px);
+  }
+}
+
+@keyframes baron-glow-pulse {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes baron-spark-orbit-a {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translate(0px, 0px) scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-1.5px, -3px) scale(1.25);
+  }
+}
+
+@keyframes baron-spark-orbit-b {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: translate(0px, 0px) scale(1.1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: translate(2.5px, -2px) scale(0.75);
+  }
+}
+
+@keyframes baron-sleep-float {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(0px);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translateY(-4px);
+  }
+}
+
+.baron-armor {
+  animation: baron-armor-breathe 3.4s ease-in-out 0.04s infinite;
+}
+
+.baron-mask {
+  animation: baron-mask-nod 3.4s ease-in-out 0.08s infinite;
+}
+
+.baron-cape {
+  animation: baron-cape-swish 3.4s ease-in-out 0.14s infinite;
+}
+
+.baron-scepter {
+  animation: baron-scepter-sway 3.2s ease-in-out 0.18s infinite;
+}
+
+.baron-eye-glow,
+.baron-orb-glow {
+  animation: baron-glow-pulse 2.4s ease-in-out infinite;
+}
+
+.baron-mood-reminding .baron-cape {
+  animation: baron-cape-swish 1.3s ease-in-out 0.12s infinite;
+}
+
+.baron-mood-urgent .baron-cape,
+.baron-mood-celebrating .baron-cape {
+  animation: baron-cape-billow 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s infinite;
+}
+
+.baron-mood-sleeping .baron-cape,
+.baron-mood-sleeping .baron-scepter {
+  animation-duration: 4.2s;
+}
+
+.baron-mood-sleeping .baron-eye-glow,
+.baron-mood-sleeping .baron-orb-glow {
+  opacity: 0.15;
+  animation: none;
+}
+
+/* Scepter sparks: 4 small circles animated strictly via transform + opacity */
+.baron-spark-1 {
+  animation: baron-spark-orbit-a 1.6s ease-in-out 0s infinite;
+}
+.baron-spark-2 {
+  animation: baron-spark-orbit-b 1.9s ease-in-out 0.25s infinite;
+}
+.baron-spark-3 {
+  animation: baron-spark-orbit-a 2.1s ease-in-out 0.45s infinite;
+}
+.baron-spark-4 {
+  animation: baron-spark-orbit-b 1.7s ease-in-out 0.65s infinite;
+}
+
+.baron-mood-urgent .baron-spark-1,
+.baron-mood-urgent .baron-spark-2,
+.baron-mood-urgent .baron-spark-3,
+.baron-mood-urgent .baron-spark-4,
+.baron-mood-celebrating .baron-spark-1,
+.baron-mood-celebrating .baron-spark-2,
+.baron-mood-celebrating .baron-spark-3,
+.baron-mood-celebrating .baron-spark-4 {
+  animation-duration: 0.65s;
+}
+
+.baron-mood-sleeping .baron-sparks {
+  opacity: 0.2;
+}
+
+.baron-sleep-z {
+  animation: baron-sleep-float 2.6s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   300ms Mood-Change Overshoot Pop, Eye-Color Flash & Cape Flare
+   ========================================================================== */
+@keyframes baron-pop-squash {
+  0% {
+    transform: scale(1, 1);
+  }
+  35% {
+    transform: scale(1.12, 0.88);
+  }
+  70% {
+    transform: scale(0.95, 1.06);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes baron-eye-flash-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  40% {
+    opacity: 0.92;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes baron-cape-flare-burst {
+  0% {
+    transform: scaleX(1) scaleY(1);
+  }
+  45% {
+    transform: scaleX(1.16) scaleY(1.04);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+}
+
+.baron-eye-flash {
+  opacity: 0;
+}
+
+.baron-mood-pop {
+  animation: baron-pop-squash 300ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+.baron-mood-pop .baron-eye-flash {
+  animation: baron-eye-flash-burst 300ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+.baron-mood-pop .baron-cape {
+  animation: baron-cape-flare-burst 300ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+/* ==========================================================================
+   One-Shot Random Micro-Behaviors (blink, glance, scepter tap)
+   ========================================================================== */
+@keyframes baron-micro-blink-kf {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(0.14);
+  }
+}
+
+@keyframes baron-micro-glance-kf {
+  0%,
+  100% {
+    transform: translateX(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateX(1.8px) rotate(3deg);
+  }
+}
+
+@keyframes baron-micro-scepter-tap-kf {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateY(2.5px) rotate(-6deg);
+  }
+}
+
+.baron-micro-blink .baron-eyes {
+  animation: baron-micro-blink-kf 280ms ease-in-out 1;
+}
+
+.baron-micro-glance .baron-mask {
+  animation: baron-micro-glance-kf 460ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+.baron-micro-scepter-tap .baron-scepter {
+  animation: baron-micro-scepter-tap-kf 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
 }

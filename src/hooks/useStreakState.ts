@@ -30,7 +30,7 @@ export interface StreakStatus {
 }
 
 const CELEBRATION_DURATION_MS = 5000;
-const CLOCK_TICK_MS = 60_000;
+const CLOCK_CHECK_INTERVAL_MS = 60_000;
 
 function getDefaultHoursLeftToday(): number {
   const now = new Date();
@@ -119,12 +119,12 @@ export function useStreakState(): UseStreakStateResult {
   const [devOverrideState, setDevOverrideState] = useState<PetState | null>(null);
 
   const prevCommitsRef = useRef<number | null>(null);
-  const celebrationTimerRef = useRef<number | null>(null);
+  const celebrationRafRef = useRef<number | null>(null);
 
   const clearCelebrationTimer = useCallback(() => {
-    if (celebrationTimerRef.current !== null) {
-      window.clearTimeout(celebrationTimerRef.current);
-      celebrationTimerRef.current = null;
+    if (celebrationRafRef.current !== null) {
+      window.cancelAnimationFrame(celebrationRafRef.current);
+      celebrationRafRef.current = null;
     }
   }, []);
 
@@ -144,10 +144,18 @@ export function useStreakState(): UseStreakStateResult {
       if (prevCommits !== null && prevCommits === 0 && next.commitsToday >= 1) {
         clearCelebrationTimer();
         setJustCommitted(true);
-        celebrationTimerRef.current = window.setTimeout(() => {
-          celebrationTimerRef.current = null;
-          setJustCommitted(false);
-        }, CELEBRATION_DURATION_MS);
+        const startedAt = performance.now();
+
+        const tick = (now: number) => {
+          if (now - startedAt >= CELEBRATION_DURATION_MS) {
+            celebrationRafRef.current = null;
+            setJustCommitted(false);
+            return;
+          }
+          celebrationRafRef.current = window.requestAnimationFrame(tick);
+        };
+
+        celebrationRafRef.current = window.requestAnimationFrame(tick);
       } else if (next.commitsToday === 0) {
         clearCelebrationTimer();
         setJustCommitted(false);
@@ -183,14 +191,23 @@ export function useStreakState(): UseStreakStateResult {
     };
   }, [applyStatusUpdate]);
 
+  // Keep local hour accurate across midnight using requestAnimationFrame (no setInterval).
   useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      const hour = new Date().getHours();
-      setLocalHour((prev) => (prev === hour ? prev : hour));
-    }, CLOCK_TICK_MS);
+    let rafId = 0;
+    let lastCheckedAt = performance.now();
 
+    const tick = (now: number) => {
+      if (now - lastCheckedAt >= CLOCK_CHECK_INTERVAL_MS) {
+        lastCheckedAt = now;
+        const hour = new Date().getHours();
+        setLocalHour((prev) => (prev === hour ? prev : hour));
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
     return () => {
-      window.clearInterval(intervalId);
+      window.cancelAnimationFrame(rafId);
     };
   }, []);
 
