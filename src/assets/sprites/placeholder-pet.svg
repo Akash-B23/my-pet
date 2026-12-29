@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <!-- Subtle ground shadow -->
+  <ellipse cx="60" cy="108" rx="34" ry="7" fill="#000000" fill-opacity="0.22" />
+  <!-- Ears -->
+  <path d="M30 48 L24 22 L47 34 Z" fill="#1F2937" stroke="#111827" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M90 48 L96 22 L73 34 Z" fill="#1F2937" stroke="#111827" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M31 43 L28 28 L42 36 Z" fill="#FB923C" fill-opacity="0.75" />
+  <path d="M89 43 L92 28 L78 36 Z" fill="#FB923C" fill-opacity="0.75" />
+  <!-- Body -->
+  <rect x="33" y="62" width="54" height="42" rx="22" fill="#1F2937" stroke="#111827" stroke-width="2.5" />
+  <!-- Belly patch -->
+  <ellipse cx="60" cy="85" rx="16" ry="13" fill="#374151" />
+  <!-- Tail -->
+  <path d="M86 88 C104 88, 108 66, 97 62" stroke="#1F2937" stroke-width="8" stroke-linecap="round" />
+  <path d="M86 88 C104 88, 108 66, 97 62" stroke="#F97316" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" />
+  <!-- Head -->
+  <ellipse cx="60" cy="52" rx="33" ry="26" fill="#1F2937" stroke="#111827" stroke-width="2.5" />
+  <!-- Face plate -->
+  <ellipse cx="60" cy="57" rx="22" ry="15" fill="#FDE68A" />
+  <!-- Eyes -->
+  <circle cx="50" cy="54" r="4" fill="#111827" />
+  <circle cx="70" cy="54" r="4" fill="#111827" />
+  <circle cx="51.4" cy="52.6" r="1.4" fill="#FFFFFF" />
+  <circle cx="71.4" cy="52.6" r="1.4" fill="#FFFFFF" />
+  <!-- Cheeks -->
+  <ellipse cx="42" cy="59" rx="3.5" ry="2" fill="#FB7185" fill-opacity="0.6" />
+  <ellipse cx="78" cy="59" rx="3.5" ry="2" fill="#FB7185" fill-opacity="0.6" />
+  <!-- Nose & smile -->
+  <ellipse cx="60" cy="57.5" rx="2.5" ry="1.8" fill="#F97316" />
+  <path d="M56 61 Q60 65 64 61" stroke="#111827" stroke-width="2" stroke-linecap="round" fill="none" />
+  <!-- Paws -->
+  <ellipse cx="44" cy="101" rx="8" ry="5" fill="#111827" />
+  <ellipse cx="76" cy="101" rx="8" ry="5" fill="#111827" />
+</svg>

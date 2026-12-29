@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <!-- Ground shadow -->
+  <ellipse cx="60" cy="108" rx="34" ry="7" fill="#000000" fill-opacity="0.22" />
+  <!-- Question badge -->
+  <g class="pet-float-badge">
+    <circle cx="94" cy="24" r="12" fill="#1E293B" stroke="#F59E0B" stroke-width="2" />
+    <path d="M91.5 21.2 C91.5 19.2, 96.5 19.2, 96.5 21.5 C96.5 23.2, 94 23.6, 94 25.4" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round" />
+    <circle cx="94" cy="28.6" r="1.3" fill="#FBBF24" />
+  </g>
+  <!-- Ears (slightly tilted inquisitive) -->
+  <path d="M29 48 L22 22 L46 34 Z" fill="#1F2937" stroke="#111827" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M89 47 L98 24 L74 33 Z" fill="#1F2937" stroke="#111827" stroke-width="2.5" stroke-linejoin="round" />
+  <path d="M30 43 L27 28 L41 35 Z" fill="#94A3B8" fill-opacity="0.65" />
+  <path d="M89 42 L93 29 L78 35 Z" fill="#94A3B8" fill-opacity="0.65" />
+  <!-- Body -->
+  <rect x="33" y="63" width="54" height="41" rx="21" fill="#1F2937" stroke="#111827" stroke-width="2.5" />
+  <ellipse cx="60" cy="86" rx="16" ry="12" fill="#374151" />
+  <!-- Tail -->
+  <path d="M86 88 C102 88, 105 70, 96 66" stroke="#1F2937" stroke-width="8" stroke-linecap="round" />
+  <path d="M86 88 C102 88, 105 70, 96 66" stroke="#94A3B8" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8" />
+  <!-- Head (subtle tilt) -->
+  <g transform="rotate(-5 60 52)">
+    <ellipse cx="60" cy="52" rx="33" ry="26" fill="#1F2937" stroke="#111827" stroke-width="2.5" />
+    <ellipse cx="60" cy="57" rx="22" ry="15" fill="#FDE68A" />
+    <!-- Eyes (curious wide + raised brow) -->
+    <circle cx="50" cy="54" r="4.2" fill="#111827" />
+    <circle cx="70" cy="53" r="4.8" fill="#111827" />
+    <circle cx="51.4" cy="52.4" r="1.4" fill="#FFFFFF" />
+    <circle cx="71.6" cy="51.2" r="1.6" fill="#FFFFFF" />
+    <path d="M65 46 Q70 43.5 75 46" stroke="#111827" stroke-width="1.8" stroke-linecap="round" />
+    <!-- Nose & small 'o' mouth -->
+    <ellipse cx="60" cy="58" rx="2.4" ry="1.7" fill="#F97316" />
+    <circle cx="60" cy="63" r="2.2" stroke="#111827" stroke-width="1.8" fill="#FDE68A" />
+  </g>
+  <!-- Paws -->
+  <ellipse cx="44" cy="101" rx="8" ry="5" fill="#111827" />
+  <ellipse cx="76" cy="101" rx="8" ry="5" fill="#111827" />
+</svg>
