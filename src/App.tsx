@@ -168,12 +168,12 @@ export function App() {
       onMouseLeave={() => setIsHovered(false)}
       style={{ opacity: isGhostMode ? 0.3 : 1 }}
       className={`pet-overlay-root relative w-[160px] h-[180px] overflow-hidden flex flex-col items-center justify-end bg-transparent ${
-        import.meta.env.DEV ? "pb-[20px]" : "pb-[4px]"
+        import.meta.env.DEV ? "pb-[15px]" : "pb-[2px]"
       } ${isGhostMode ? "pointer-events-none" : ""} ${
         animationsPaused ? "animations-paused" : ""
       }`}
     >
-      <div className="w-full flex justify-center items-end px-[4px] mb-[2px] min-h-[44px]">
+      <div className="w-full flex justify-center items-end px-[1px] mb-[0px] min-h-[54px] z-10">
         <HoverPill
           petState={petState}
           streakStatus={streakStatus}
@@ -192,7 +192,7 @@ export function App() {
             handleOpenSettings();
           }
         }}
-        className="pet-character-drag flex items-end justify-center w-[112px] h-[110px]"
+        className="pet-character-drag flex items-end justify-center w-[114px] h-[108px]"
       >
         <PetSprite
           state={petState}

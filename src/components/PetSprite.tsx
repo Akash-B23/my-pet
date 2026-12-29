@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  BaronPushingtonSprite,
+  CommitSovereignSprite,
   type MicroBehavior,
-} from "../assets/sprites/BaronPushingtonSprite";
+} from "../assets/sprites/CommitSovereignSprite";
 import type { PetState } from "../hooks/useStreakState";
 
 const ANIMATION_CLASS_BY_STATE: Record<PetState, string> = {
@@ -17,7 +17,7 @@ const ANIMATION_CLASS_BY_STATE: Record<PetState, string> = {
 const MICRO_BEHAVIORS: readonly Exclude<MicroBehavior, null>[] = [
   "blink",
   "glance",
-  "scepter-tap",
+  "prop-tap",
 ];
 
 const MICRO_MIN_DELAY_MS = 3000;
@@ -79,7 +79,7 @@ export function PetSprite({
     };
   }, [state, paused]);
 
-  // Random one-shot micro-behaviors every 3 to 8 seconds using requestAnimationFrame (paused when hidden/minimized).
+  // Random one-shot micro-behaviors every 3 to 8 seconds via requestAnimationFrame (paused when hidden/minimized).
   useEffect(() => {
     if (paused) {
       setMicroBehavior(null);
@@ -116,12 +116,12 @@ export function PetSprite({
 
   return (
     <div
-      className={`relative pointer-events-none select-none flex items-end justify-center w-[112px] h-[110px] ${
+      className={`relative pointer-events-none select-none flex items-end justify-center w-[114px] h-[108px] ${
         paused ? "animations-paused" : ""
       }`}
     >
       <div className={`pointer-events-none select-none ${animClass}`}>
-        <BaronPushingtonSprite
+        <CommitSovereignSprite
           state={state}
           offline={offline}
           moodPop={moodPop}
